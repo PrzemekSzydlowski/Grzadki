@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moje Grządki</title>
+<style>
+  :root{
+    --bg:#F4F1E8; --card:#FFFFFF; --line:#E2DCCB; --text:#2A2A22; --muted:#7A7566;
+    --accent:#3E8E41; --accent-d:#2F6B32; --soil:#C9A27A; --soil-d:#7A4E2D;
+    --ok:#2E8B57; --warn:#C98A0B; --bad:#C8402F; --tunnel:#4A86B8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.4}
+  header{position:sticky;top:0;z-index:5;background:var(--accent-d);color:#fff;padding:12px 14px;
+    display:flex;align-items:center;gap:8px}
+  header h1{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .year{display:flex;align-items:center;background:rgba(255,255,255,.15);border-radius:20px}
+  .year button{background:none;border:0;color:#fff;font-size:18px;padding:4px 12px}
+  .year b{font-size:17px;min-width:44px;text-align:center}
+  main{padding:14px 14px 96px}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);z-index:6}
+  nav button{flex:1;background:none;border:0;color:var(--muted);padding:7px 0 9px;font-size:11px;
+    display:flex;flex-direction:column;align-items:center;gap:1px}
+  nav button .ic{font-size:21px;line-height:1.25}
+  nav button.on{color:var(--accent-d);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  h2{font-size:17px;margin:4px 0 10px}
+  h3{font-size:15px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .muted{color:var(--muted);font-size:14px}
+  .small{font-size:13px}
+  .row{display:flex;align-items:center;gap:10px}
+  .grow{flex:1;min-width:0}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;
+    padding:11px 16px;font-size:15px;font-weight:600;background:var(--accent);color:#fff}
+  .btn.sec{background:#E9E4D4;color:var(--text)}
+  .btn.danger{background:#F6DEDA;color:var(--bad)}
+  .btn.block{display:flex;width:100%;margin-top:10px}
+  .btn.sm{padding:7px 12px;font-size:14px;border-radius:10px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .btns .btn{flex:1}
+  label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+  input,select,textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
+    background:#fff;color:var(--text);font-family:inherit}
+  textarea{min-height:70px;resize:vertical}
+  .two{display:flex;gap:10px}.two>div{flex:1;min-width:0}
+  .hint{font-size:13px;color:var(--muted);margin-top:4px}
+  .item{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+  .item:first-child{border-top:0}
+  .item .em{font-size:24px;width:32px;text-align:center}
+  .tag{display:inline-block;font-size:12px;border-radius:20px;padding:1px 8px;background:#EEE9DA;color:var(--muted);margin-right:4px}
+  .tag.t{background:#DDEAF5;color:var(--tunnel)}
+  .chev{color:var(--muted);font-size:20px}
+  .warn{border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px}
+  .warn.bad{background:#FBE3DF;color:#8E2A1E}
+  .warn.warn{background:#FCF0D2;color:#7A5205}
+  .warn.ok{background:#E1F2E6;color:#1F6B3C}
+  .warn.info{background:#E6EEF6;color:#2C5675}
+  .plant{background:#FAF8F1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+  .plant .t1{font-weight:600}
+  .mapwrap{overflow:auto;border-radius:12px;background:#E9E2CC;border:1px solid var(--line);max-height:62vh}
+  .mapwrap svg{display:block}
+  .zoom{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .empty{text-align:center;padding:24px 10px;color:var(--muted)}
+  .empty .big{font-size:44px}
+  .steps{margin:10px 0 0;padding-left:20px}.steps li{margin:6px 0}
+  /* nakładki (ekrany szczegółów i formularze) */
+  .layer{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto}
+  .layer.anim{animation:in .15s ease-out}
+  @keyframes in{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+  .layer header{background:#fff;color:var(--text);border-bottom:1px solid var(--line)}
+  .layer header button.back{background:none;border:0;font-size:24px;padding:0 6px 0 0;color:var(--text)}
+  .layer main{padding-bottom:40px}
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2A2A22;color:#fff;padding:10px 16px;
+    border-radius:20px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.on{opacity:.95}
+  .stat{display:flex;gap:8px;margin-bottom:12px}
+  .stat div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:20px;color:var(--accent-d)}
+  .stat span{font-size:12px;color:var(--muted)}
+  .search{margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">🌱 Moje Grządki</h1>
+  <div class="year"><button data-act="yearPrev">‹</button><b id="yearLbl"></b><button data-act="yearNext">›</button></div>
+</header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-view="plan"><span class="ic">🗺️</span>Plan</button>
+  <button data-view="sezon"><span class="ic">📅</span>Sezon</button>
+  <button data-view="grzadki"><span class="ic">🟫</span>Grządki</button>
+  <button data-view="rosliny"><span class="ic">🌿</span>Rośliny</button>
+  <button data-view="wiecej"><span class="ic">⚙️</span>Więcej</button>
+</nav>
+<div id="layers"></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+/* ================== BAZA ROŚLIN ================== */
+// wait = po ilu latach można wrócić z tą rodziną na tę samą grządkę (np. 4 = 3 lata przerwy)
+const FAM = {
+  psiankowate:   {name:'Psiankowate',   color:'#E07A5F', wait:4},
+  dyniowate:     {name:'Dyniowate',     color:'#F2B134', wait:3},
+  kapustne:      {name:'Kapustne',      color:'#8DB7D9', wait:4},
+  baldaszkowate: {name:'Baldaszkowate', color:'#F4A259', wait:4},
+  czosnkowate:   {name:'Czosnkowate',   color:'#C8A2D6', wait:4},
+  bobowate:      {name:'Bobowate (strączkowe)', color:'#9BC53D', wait:4},
+  komosowate:    {name:'Komosowate',    color:'#C2456B', wait:3},
+  astrowate:     {name:'Astrowate',     color:'#7BC8A4', wait:2},
+  wiechlinowate: {name:'Wiechlinowate', color:'#E8D44D', wait:2},
+  rozowate:      {name:'Różowate',      color:'#E76F8B', wait:4},
+  inne:          {name:'Zioła, kwiaty i inne', color:'#A3B18A', wait:0},
+};
+
+const PLANTS = [
+  // psiankowate
+  {id:'pomidor', name:'Pomidor', e:'🍅', fam:'psiankowate',
+    grunt:'Rozsada: siew w domu w marcu. Do gruntu po 15 maja (po przymrozkach).',
+    tunel:'Rozsada: siew w lutym–marcu. Do tunelu od ok. 20 kwietnia do początku maja.',
+    good:['bazylia','aksamitka','czosnek','marchew','pietruszka','seler'], bad:['ziemniak','koper']},
+  {id:'papryka', name:'Papryka', e:'🫑', fam:'psiankowate',
+    grunt:'Rozsada: siew w lutym–marcu. Do gruntu w 2. połowie maja, w ciepłym, osłoniętym miejscu.',
+    tunel:'Rozsada: siew w lutym. Do tunelu w 1. połowie maja.',
+    good:['bazylia','cebula','marchew'], bad:[]},
+  {id:'ziemniak', name:'Ziemniak', e:'🥔', fam:'psiankowate',
+    grunt:'Sadzenie bulw: kwiecień – początek maja.',
+    tunel:'Wczesne odmiany: sadzenie od końca marca.',
+    good:['fasola','bob','kapusta','aksamitka'], bad:['pomidor','ogorek','dynia','cukinia']},
+  {id:'baklazan', name:'Bakłażan', e:'🍆', fam:'psiankowate',
+    grunt:'Rozsada: siew w lutym. Do gruntu pod koniec maja – lepiej udaje się w tunelu.',
+    tunel:'Rozsada: siew w lutym. Do tunelu w połowie maja.',
+    good:['fasola','bazylia'], bad:[]},
+  // dyniowate
+  {id:'ogorek', name:'Ogórek', e:'🥒', fam:'dyniowate',
+    grunt:'Siew do gruntu po 15 maja albo rozsada z końca kwietnia.',
+    tunel:'Siew lub rozsada do tunelu od początku maja.',
+    good:['koper','fasola','groch','kukurydza','salata'], bad:['ziemniak','pomidor']},
+  {id:'cukinia', name:'Cukinia', e:'🥒', fam:'dyniowate',
+    grunt:'Siew po 15 maja albo rozsada z kwietnia.',
+    tunel:'Rozsada do tunelu od początku maja.',
+    good:['fasola','kukurydza'], bad:['ziemniak']},
+  {id:'dynia', name:'Dynia', e:'🎃', fam:'dyniowate',
+    grunt:'Siew po 15 maja albo rozsada z kwietnia. Potrzebuje dużo miejsca.',
+    tunel:'Zwykle w gruncie – zajmuje dużo miejsca.',
+    good:['kukurydza','fasola'], bad:['ziemniak']},
+  {id:'melon', name:'Melon', e:'🍈', fam:'dyniowate',
+    grunt:'Tylko w bardzo ciepłym miejscu: rozsada do gruntu koniec maja – początek czerwca.',
+    tunel:'Rozsada: siew w kwietniu, do tunelu w maju.',
+    good:['kukurydza'], bad:['ziemniak']},
+  // kapustne
+  {id:'kapusta', name:'Kapusta', e:'🥬', fam:'kapustne',
+    grunt:'Wczesna: rozsada do gruntu w kwietniu. Późna: rozsada w maju–czerwcu.',
+    tunel:'Wczesna rozsada do tunelu w marcu–kwietniu.',
+    good:['seler','koper','burak','salata','ziemniak','aksamitka'], bad:['truskawka','czosnek']},
+  {id:'kalafior', name:'Kalafior', e:'🥦', fam:'kapustne',
+    grunt:'Rozsada do gruntu od połowy kwietnia (wczesny) do czerwca (późny).',
+    tunel:'Wczesna rozsada do tunelu w marcu.',
+    good:['seler','koper'], bad:['truskawka']},
+  {id:'brokul', name:'Brokuł', e:'🥦', fam:'kapustne',
+    grunt:'Rozsada do gruntu od połowy kwietnia do lipca.',
+    tunel:'Wczesna rozsada do tunelu w marcu.',
+    good:['seler','koper','burak'], bad:['truskawka']},
+  {id:'kalarepa', name:'Kalarepa', e:'🥬', fam:'kapustne',
+    grunt:'Siew lub rozsada od kwietnia, kilka terminów do lipca.',
+    tunel:'Rozsada do tunelu od marca.',
+    good:['burak','salata','seler'], bad:[]},
+  {id:'rzodkiewka', name:'Rzodkiewka', e:'🌱', fam:'kapustne',
+    grunt:'Siew od końca marca do maja oraz w sierpniu–wrześniu.',
+    tunel:'Siew od lutego–marca.',
+    good:['salata','marchew','groch','szpinak','pietruszka'], bad:[]},
+  {id:'jarmuz', name:'Jarmuż', e:'🥬', fam:'kapustne',
+    grunt:'Siew lub rozsada maj–lipiec, zbiór jesienią i zimą (przymrozek poprawia smak).',
+    tunel:'Rzadko w tunelu; można posadzić jesienią na zimowy zbiór.',
+    good:['seler','burak'], bad:['truskawka']},
+  {id:'rukola', name:'Rukola', e:'🌿', fam:'kapustne',
+    grunt:'Siew od kwietnia do września co 2–3 tygodnie.',
+    tunel:'Siew od marca oraz jesienią.',
+    good:['salata'], bad:[]},
+  // baldaszkowate
+  {id:'marchew', name:'Marchew', e:'🥕', fam:'baldaszkowate',
+    grunt:'Siew: koniec marca – kwiecień, późniejsze odmiany do czerwca.',
+    tunel:'Wczesna marchew: siew w marcu.',
+    good:['cebula','por','groch','salata','rzodkiewka','pomidor','szczypiorek'], bad:['koper']},
+  {id:'pietruszka', name:'Pietruszka', e:'🌿', fam:'baldaszkowate',
+    grunt:'Siew: marzec–kwiecień (na nać także latem).',
+    tunel:'Siew na nać: luty–marzec lub jesienią.',
+    good:['pomidor','cebula','rzodkiewka'], bad:['salata']},
+  {id:'seler', name:'Seler', e:'🌿', fam:'baldaszkowate',
+    grunt:'Rozsada: siew w lutym–marcu, do gruntu w maju.',
+    tunel:'Rozsada do tunelu w kwietniu.',
+    good:['kapusta','kalafior','brokul','por','pomidor','fasola'], bad:[]},
+  {id:'koper', name:'Koper', e:'🌿', fam:'baldaszkowate',
+    grunt:'Siew od kwietnia do sierpnia co kilka tygodni.',
+    tunel:'Siew od marca.',
+    good:['ogorek','kapusta','salata'], bad:['marchew','pomidor']},
+  {id:'pasternak', name:'Pasternak', e:'🥕', fam:'baldaszkowate',
+    grunt:'Siew: marzec–kwiecień.',
+    tunel:'Rzadko uprawiany w tunelu.',
+    good:['cebula'], bad:[]},
+  // czosnkowate
+  {id:'cebula', name:'Cebula', e:'🧅', fam:'czosnkowate',
+    grunt:'Dymka: koniec marca – kwiecień. Siew: marzec–kwiecień. Ozima: sierpień–wrzesień.',
+    tunel:'Na szczypior: luty–marzec.',
+    good:['marchew','burak','salata','truskawka','papryka','pietruszka'], bad:['fasola','groch','bob']},
+  {id:'czosnek', name:'Czosnek', e:'🧄', fam:'czosnkowate',
+    grunt:'Ozimy: sadzenie wrzesień–październik. Jary: marzec–kwiecień.',
+    tunel:'Zwykle uprawiany w gruncie.',
+    good:['truskawka','marchew','pomidor','burak'], bad:['fasola','groch','bob','kapusta']},
+  {id:'por', name:'Por', e:'🧅', fam:'czosnkowate',
+    grunt:'Rozsada: siew luty–marzec, do gruntu w maju.',
+    tunel:'Wczesny por: rozsada do tunelu w kwietniu.',
+    good:['marchew','seler','truskawka'], bad:['fasola','groch','bob']},
+  {id:'szczypiorek', name:'Szczypiorek', e:'🌱', fam:'czosnkowate',
+    grunt:'Siew lub sadzenie kęp wiosną; roślina wieloletnia.',
+    tunel:'Można przenieść kępę do tunelu na wczesny zbiór.',
+    good:['marchew','truskawka','pomidor'], bad:['fasola','groch']},
+  // bobowate
+  {id:'fasola', name:'Fasola', e:'🫘', fam:'bobowate',
+    grunt:'Siew po 15 maja (wrażliwa na przymrozki).',
+    tunel:'Siew na początku maja.',
+    good:['ogorek','ziemniak','kukurydza','seler','cukinia','dynia','baklazan'], bad:['cebula','czosnek','por','szczypiorek']},
+  {id:'groch', name:'Groch', e:'🫛', fam:'bobowate',
+    grunt:'Siew wczesny: koniec marca – kwiecień.',
+    tunel:'Siew w marcu.',
+    good:['marchew','ogorek','rzodkiewka','salata','kukurydza'], bad:['cebula','czosnek','por','szczypiorek']},
+  {id:'bob', name:'Bób', e:'🫛', fam:'bobowate',
+    grunt:'Siew bardzo wcześnie: marzec – początek kwietnia.',
+    tunel:'Siew w lutym–marcu.',
+    good:['ziemniak','kukurydza','salata'], bad:['cebula','czosnek','por']},
+  // komosowate
+  {id:'burak', name:'Burak', e:'🟣', fam:'komosowate',
+    grunt:'Siew: koniec kwietnia – czerwiec.',
+    tunel:'Wczesny burak: siew w marcu–kwietniu.',
+    good:['cebula','kapusta','kalarepa','salata','czosnek'], bad:[]},
+  {id:'szpinak', name:'Szpinak', e:'🥬', fam:'komosowate',
+    grunt:'Siew: marzec–kwiecień oraz sierpień–wrzesień.',
+    tunel:'Siew: luty–marzec lub jesienią na zimę.',
+    good:['rzodkiewka','truskawka'], bad:[]},
+  {id:'bocwina', name:'Boćwina', e:'🥬', fam:'komosowate',
+    grunt:'Siew: kwiecień–maj.',
+    tunel:'Siew w marcu.',
+    good:['cebula'], bad:[]},
+  // astrowate
+  {id:'salata', name:'Sałata', e:'🥬', fam:'astrowate',
+    grunt:'Siew lub rozsada od kwietnia co 2–3 tygodnie do sierpnia.',
+    tunel:'Rozsada do tunelu od marca, także jesienią.',
+    good:['rzodkiewka','marchew','ogorek','kapusta','cebula','truskawka'], bad:['pietruszka']},
+  // wiechlinowate
+  {id:'kukurydza', name:'Kukurydza', e:'🌽', fam:'wiechlinowate',
+    grunt:'Siew po 10–15 maja.',
+    tunel:'Rzadko w tunelu – jest wysoka.',
+    good:['fasola','dynia','cukinia','ogorek','groch'], bad:[]},
+  // różowate
+  {id:'truskawka', name:'Truskawka', e:'🍓', fam:'rozowate',
+    grunt:'Sadzenie: sierpień–wrzesień lub wczesną wiosną. Rośnie w jednym miejscu 3–4 lata.',
+    tunel:'W tunelu owocuje 2–3 tygodnie wcześniej.',
+    good:['czosnek','cebula','por','szpinak','salata','szczypiorek'], bad:['kapusta','kalafior','brokul']},
+  // zioła i kwiaty
+  {id:'bazylia', name:'Bazylia', e:'🌿', fam:'inne',
+    grunt:'Rozsada: siew w marcu–kwietniu, do gruntu po 15 maja.',
+    tunel:'Do tunelu w maju – dobrze rośnie przy pomidorach.',
+    good:['pomidor','papryka'], bad:[]},
+  {id:'aksamitka', name:'Aksamitka', e:'🌼', fam:'inne',
+    grunt:'Rozsada: siew w kwietniu, do gruntu po 15 maja. Odstrasza szkodniki.',
+    tunel:'Można sadzić między pomidorami.',
+    good:['pomidor','ziemniak','kapusta'], bad:[]},
+];
+
+/* ================== DANE ================== */
+const KEY = 'grzadki_v1';
+let D;
+function emptyData(){ return {garden:{w:20,h:15}, tunnels:[], beds:[], plantings:[], myPlants:[]}; }
+function load(){
+  try { D = JSON.parse(localStorage.getItem(KEY)) || emptyData(); } catch(e){ D = emptyData(); }
+  const e = emptyData();
+  for (const k in e) if (D[k] === undefined) D[k] = e[k];
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e){ toast('Błąd zapisu!'); } }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+let Y = new Date().getFullYear();
+let view = 'plan';
+let zoom = 1;
+let plantSearch = '';
+
+/* ================== POMOCNICZE ================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+const fmt = n => (Math.round(n*100)/100).toString().replace('.', ',');
+const allPlants = () => PLANTS.concat(D.myPlants.map(p => ({...p, e:p.e||'🌱', good:[], bad:[], grunt:'', tunel:'', mine:true})));
+const plantById = id => allPlants().find(p => p.id === id);
+const pName = id => { const p = plantById(id); return p ? p.name : '(usunięta roślina)'; };
+const pEm = id => { const p = plantById(id); return p ? p.e : '❔'; };
+const famOf = id => { const p = plantById(id); return p ? p.fam : 'inne'; };
+const bedById = id => D.beds.find(b => b.id === id);
+const tunnelById = id => D.tunnels.find(t => t.id === id);
+const dateTxt = d => { if(!d) return ''; const [y,m,dd] = d.split('-'); return `${+dd}.${m}`; };
+function lata(n){ if(n===1) return '1 rok'; const l=n%10, h=n%100; return n + ((l>=2&&l<=4&&!(h>=12&&h<=14))?' lata':' lat'); }
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('on'),2200); }
+window.toast = toast;
+
+// położenie grządki w metrach liczone od lewego-górnego rogu ogrodu
+function absRect(b){
+  const t = b.tunnel ? tunnelById(b.tunnel) : null;
+  return {x:(t?t.x:0)+b.x, y:(t?t.y:0)+b.y, w:b.w, h:b.h};
+}
+function rectDist(a,b){
+  const dx = Math.max(0, Math.max(a.x,b.x) - Math.min(a.x+a.w, b.x+b.w));
+  const dy = Math.max(0, Math.max(a.y,b.y) - Math.min(a.y+a.h, b.y+b.h));
+  return Math.hypot(dx,dy);
+}
+function neighbors(bed){
+  const a = absRect(bed);
+  return D.beds.filter(o => o.id!==bed.id && (o.tunnel||null)===(bed.tunnel||null) && rectDist(a, absRect(o)) <= 1.0);
+}
+function relation(a,b){
+  const A = plantById(a), B = plantById(b);
+  if(!A || !B || a===b) return null;
+  if(A.bad.includes(b) || B.bad.includes(a)) return 'bad';
+  if(A.good.includes(b) || B.good.includes(a)) return 'good';
+  return null;
+}
+const plantingsOf = (bedId, year) => D.plantings.filter(p => p.bed===bedId && (year===undefined || p.year===year));
+
+// ostrzeżenia dla uprawy p = {id, bed, year, plant}
+function warningsFor(p){
+  const res = [];
+  const pl = plantById(p.plant); const bed = bedById(p.bed);
+  if(!pl || !bed) return res;
+  const fam = FAM[pl.fam] || FAM.inne;
+  // płodozmian
+  if(fam.wait > 1){
+    const prev = D.plantings.filter(q => q.bed===p.bed && q.id!==p.id && q.year<p.year && q.year>p.year-fam.wait && famOf(q.plant)===pl.fam)
+                            .sort((a,b)=>b.year-a.year);
+    if(prev.length){
+      const q = prev[0];
+      res.push({lvl: p.year-q.year===1 ? 'bad' : 'warn',
+        txt:`<b>Płodozmian:</b> ${fam.name.toLowerCase()} rosły tu w ${q.year} (${esc(pName(q.plant))}). Zalecana przerwa: ${lata(fam.wait-1)} – najwcześniej w ${q.year+fam.wait}.`});
+    } else if(D.plantings.some(q => q.bed===p.bed && q.year<p.year)){
+      res.push({lvl:'ok', txt:'<b>Płodozmian OK</b> – w ostatnich latach nie było tu tej rodziny.'});
+    }
+  }
+  // ta sama grządka, ten sam rok
+  for(const q of D.plantings.filter(q => q.bed===p.bed && q.year===p.year && q.id!==p.id)){
+    const r = relation(pl.id, q.plant);
+    if(r==='bad') res.push({lvl:'warn', txt:`<b>Złe sąsiedztwo</b> na tej grządce: ${esc(pName(q.plant))}.`});
+    if(r==='good') res.push({lvl:'ok', txt:`Dobre sąsiedztwo na tej grządce: ${esc(pName(q.plant))}.`});
+  }
+  // sąsiednie grządki
+  for(const nb of neighbors(bed)){
+    for(const q of plantingsOf(nb.id, p.year)){
+      const r = relation(pl.id, q.plant);
+      if(r==='bad') res.push({lvl:'warn', txt:`<b>Złe sąsiedztwo:</b> obok, na „${esc(nb.name)}”, rośnie ${esc(pName(q.plant)).toLowerCase()}.`});
+      if(r==='good') res.push({lvl:'ok', txt:`Dobre sąsiedztwo: obok, na „${esc(nb.name)}”, rośnie ${esc(pName(q.plant)).toLowerCase()}.`});
+    }
+  }
+  return res;
+}
+const hasProblem = p => warningsFor(p).some(w => w.lvl==='bad' || w.lvl==='warn');
+
+// rodziny, których nie należy sadzić na grządce w danym roku
+function blockedFamilies(bedId, year){
+  const out = [];
+  for(const f in FAM){
+    const w = FAM[f].wait; if(w<=1) continue;
+    const last = D.plantings.filter(q => q.bed===bedId && q.year<year && famOf(q.plant)===f).reduce((m,q)=>Math.max(m,q.year), -1);
+    if(last>0 && year-last < w) out.push({fam:f, last, until:last+w});
+  }
+  return out;
+}
+const warnHtml = list => list.map(w => `<div class="warn ${w.lvl}">${w.txt}</div>`).join('');
+
+/* ================== PLAN (SVG) ================== */
+function bedColor(bedId, year){
+  const ps = plantingsOf(bedId, year);
+  if(!ps.length) return null;
+  return (FAM[famOf(ps[0].plant)] || FAM.inne).color;
+}
+function renderMap(opts={}){
+  const g = D.garden;
+  const wrapW = Math.min(window.innerWidth, 900) - 30;
+  const s = Math.max(4, (wrapW / g.w) * (opts.zoom || 1));     // pikseli na metr
+  const W = g.w*s, H = g.h*s, pad = 18;
+  const step = g.w > 60 ? 10 : g.w > 25 ? 5 : 1;
+  let o = `<svg width="${W+pad}" height="${H+pad}" viewBox="${-pad} ${-pad} ${W+pad} ${H+pad}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">`;
+  o += `<rect x="0" y="0" width="${W}" height="${H}" fill="#DCE8C8" stroke="#8BA46B" stroke-width="2" rx="4"/>`;
+  for(let x=0; x<=g.w+0.001; x+=step){
+    o += `<line x1="${x*s}" y1="0" x2="${x*s}" y2="${H}" stroke="#000" stroke-opacity="${x%5===0?.12:.05}"/>`;
+    if(x%(step===1?5:step)===0) o += `<text x="${x*s}" y="-5" font-size="10" fill="#7A7566" text-anchor="middle">${x}</text>`;
+  }
+  for(let y=0; y<=g.h+0.001; y+=step){
+    o += `<line x1="0" y1="${y*s}" x2="${W}" y2="${y*s}" stroke="#000" stroke-opacity="${y%5===0?.12:.05}"/>`;
+    if(y%(step===1?5:step)===0 && y>0) o += `<text x="-4" y="${y*s+3}" font-size="10" fill="#7A7566" text-anchor="end">${y}</text>`;
+  }
+  const tunnels = D.tunnels.map(t => opts.tunnel && opts.tunnel.id===t.id ? opts.tunnel : t);
+  if(opts.tunnel && !D.tunnels.find(t=>t.id===opts.tunnel.id)) tunnels.push(opts.tunnel);
+  for(const t of tunnels){
+    const hl = opts.tunnel && opts.tunnel.id===t.id;
+    o += `<g data-act="openTunnel" data-id="${t.id}"><rect x="${t.x*s}" y="${t.y*s}" width="${t.w*s}" height="${t.h*s}" rx="6"
+      fill="#BFD9EE" fill-opacity=".55" stroke="${hl?'#E0402F':'#4A86B8'}" stroke-width="${hl?3:2}" stroke-dasharray="6 4"/>
+      <text x="${t.x*s+5}" y="${t.y*s+13}" font-size="11" font-weight="600" fill="#2C5675">⛺ ${esc(t.name)}</text></g>`;
+  }
+  const beds = D.beds.map(b => opts.bed && opts.bed.id===b.id ? opts.bed : b);
+  if(opts.bed && !D.beds.find(b=>b.id===opts.bed.id)) beds.push(opts.bed);
+  for(const b of beds){
+    const t = b.tunnel ? tunnels.find(x=>x.id===b.tunnel) : null;
+    const r = {x:(t?t.x:0)+b.x, y:(t?t.y:0)+b.y, w:b.w, h:b.h};
+    const hl = opts.bed && opts.bed.id===b.id;
+    const col = bedColor(b.id, Y) || '#C9A27A';
+    const ps = plantingsOf(b.id, Y);
+    const fs = Math.max(8, Math.min(13, Math.min(r.w, r.h)*s*0.28));
+    const cx = (r.x+r.w/2)*s, cy = (r.y+r.h/2)*s;
+    o += `<g data-act="openBed" data-id="${b.id}">
+      <rect x="${r.x*s}" y="${r.y*s}" width="${r.w*s}" height="${r.h*s}" rx="3" fill="${col}" stroke="${hl?'#E0402F':'#6B4A2B'}" stroke-width="${hl?3:1.5}"/>
+      <text x="${cx}" y="${cy - (ps.length?fs*0.15:-fs*0.35)}" font-size="${fs}" font-weight="600" fill="#2A2A22" text-anchor="middle">${esc(b.name)}</text>
+      ${ps.length ? `<text x="${cx}" y="${cy+fs*1.05}" font-size="${fs*1.1}" text-anchor="middle">${ps.slice(0,4).map(p=>pEm(p.plant)).join('')}</text>` : ''}
+    </g>`;
+  }
+  o += '</svg>';
+  return o;
+}
+
+/* ================== WIDOKI ================== */
+function render(){
+  $('#yearLbl').textContent = Y;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view===view));
+  const m = $('#main');
+  m.innerHTML = ({plan:vPlan, sezon:vSezon, grzadki:vGrzadki, rosliny:vRosliny, wiecej:vWiecej})[view]();
+  // odśwież otwarte nakładki
+  renderLayers();
+}
+
+function welcome(){
+  return `<div class="card"><div class="empty"><div class="big">🌱</div>
+    <h2>Witaj w Moich Grządkach</h2>
+    <div class="muted">Najpierw opisz swój ogród:</div></div>
+    <ol class="steps">
+      <li>Ustaw wymiary ogrodu (teraz: ${fmt(D.garden.w)} × ${fmt(D.garden.h)} m)</li>
+      <li>Dodaj tunele, jeśli masz</li>
+      <li>Dodaj grządki – w gruncie lub w tunelu</li>
+    </ol>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn sec" data-act="editGarden">📐 Wymiary</button>
+      <button class="btn sec" data-act="newTunnel">⛺ Tunel</button>
+      <button class="btn" data-act="newBed">➕ Grządka</button>
+    </div>
+    <button class="btn sec block" data-act="sample">Wczytaj przykładowy ogród</button>
+  </div>`;
+}
+
+function vPlan(){
+  if(!D.beds.length && !D.tunnels.length) return welcome();
+  const planted = D.beds.filter(b => plantingsOf(b.id, Y).length).length;
+  const probs = D.plantings.filter(p => p.year===Y && hasProblem(p)).length;
+  const fams = [...new Set(D.plantings.filter(p=>p.year===Y).map(p=>famOf(p.plant)))];
+  return `
+  <div class="stat">
+    <div><b>${D.beds.length}</b><span>grządek</span></div>
+    <div><b>${planted}</b><span>obsadzonych w ${Y}</span></div>
+    <div><b style="color:${probs?'var(--warn)':'var(--ok)'}">${probs}</b><span>ostrzeżeń</span></div>
+  </div>
+  <div class="zoom">
+    <button class="btn sec sm" data-act="zoomOut">−</button>
+    <button class="btn sec sm" data-act="zoomFit">Dopasuj</button>
+    <button class="btn sec sm" data-act="zoomIn">+</button>
+  </div>
+  <div class="mapwrap">${renderMap({zoom})}</div>
+  <div class="legend">
+    <span><i style="background:#C9A27A"></i>pusta w ${Y}</span>
+    ${fams.map(f=>`<span><i style="background:${FAM[f].color}"></i>${FAM[f].name}</span>`).join('')}
+    <span><i style="background:#BFD9EE;border:1px dashed #4A86B8"></i>tunel</span>
+  </div>
+  <p class="muted small">Dotknij grządki, żeby zobaczyć, co na niej rośnie i co rosło w poprzednich latach. Wymiary ogrodu: ${fmt(D.garden.w)} × ${fmt(D.garden.h)} m.</p>
+  <button class="btn block" data-act="newBed">➕ Dodaj grządkę</button>`;
+}
+
+function groups(){
+  const g = [{title:'🟫 W gruncie', beds:D.beds.filter(b=>!b.tunnel)}];
+  for(const t of D.tunnels) g.push({title:'⛺ '+t.name, beds:D.beds.filter(b=>b.tunnel===t.id), tunnel:t});
+  return g;
+}
+
+function vSezon(){
+  if(!D.beds.length) return welcome();
+  let o = `<p class="muted">Co rośnie w <b>${Y}</b>. Zmień rok strzałkami u góry – np. żeby zaplanować przyszły sezon.</p>`;
+  for(const g of groups()){
+    if(!g.beds.length) continue;
+    o += `<h3>${esc(g.title)}</h3>`;
+    for(const b of g.beds){
+      const ps = plantingsOf(b.id, Y);
+      o += `<div class="card"><div class="row"><div class="grow" data-act="openBed" data-id="${b.id}">
+        <b>${esc(b.name)}</b> <span class="muted small">${fmt(b.w)} × ${fmt(b.h)} m</span></div>
+        <button class="btn sm" data-act="newPlanting" data-bed="${b.id}">＋ Dodaj</button></div>
+        ${ps.length ? ps.map(plantingCard).join('') : `<div class="muted small" style="margin-top:6px">Nic nie zapisano na ${Y}.</div>`}
+      </div>`;
+    }
+  }
+  return o;
+}
+
+function plantingCard(p){
+  const dates = [p.sow&&('siew '+dateTxt(p.sow)), p.plantDate&&('posadzone '+dateTxt(p.plantDate)), p.harvest&&('zbiór '+dateTxt(p.harvest))].filter(Boolean).join(' · ');
+  const prob = hasProblem(p);
+  return `<div class="plant" data-act="editPlanting" data-id="${p.id}">
+    <div class="row"><span style="font-size:22px">${pEm(p.plant)}</span>
+      <div class="grow"><div class="t1">${esc(pName(p.plant))}${p.part?` <span class="muted small">– ${esc(p.part)}</span>`:''} ${prob?'⚠️':''}</div>
+      ${dates?`<div class="muted small">${dates}</div>`:''}
+      ${p.yieldTxt?`<div class="small">🧺 ${esc(p.yieldTxt)}</div>`:''}
+      ${p.notes?`<div class="small">📝 ${esc(p.notes)}</div>`:''}</div>
+      <span class="chev">›</span></div></div>`;
+}
+
+function vGrzadki(){
+  let o = `<div class="card"><div class="row"><div class="grow"><b>Ogród</b><div class="muted small">${fmt(D.garden.w)} × ${fmt(D.garden.h)} m</div></div>
+    <button class="btn sec sm" data-act="editGarden">Zmień</button></div></div>`;
+  o += `<div class="btns"><button class="btn" data-act="newBed">➕ Grządka</button><button class="btn sec" data-act="newTunnel">⛺ Tunel</button></div>`;
+  for(const g of groups()){
+    o += `<h3>${esc(g.title)}</h3><div class="card">`;
+    if(g.tunnel) o += `<div class="item" data-act="openTunnel" data-id="${g.tunnel.id}"><span class="em">⛺</span><div class="grow">
+      <b>${esc(g.tunnel.name)}</b><div class="muted small">${fmt(g.tunnel.w)} × ${fmt(g.tunnel.h)} m · ${fmt(g.tunnel.x)} m od lewej, ${fmt(g.tunnel.y)} m od góry</div></div><span class="chev">✎</span></div>`;
+    if(!g.beds.length) o += `<div class="muted small item">Brak grządek.</div>`;
+    for(const b of g.beds){
+      o += `<div class="item" data-act="openBed" data-id="${b.id}"><span class="em">🟫</span><div class="grow">
+        <b>${esc(b.name)}</b><div class="muted small">${fmt(b.w)} × ${fmt(b.h)} m · ${fmt(b.x)} m od lewej, ${fmt(b.y)} m od góry</div></div><span class="chev">›</span></div>`;
+    }
+    o += `</div>`;
+  }
+  return o;
+}
+
+function vRosliny(){
+  const q = plantSearch.trim().toLowerCase();
+  let o = `<input class="search" placeholder="🔍 Szukaj rośliny…" value="${esc(plantSearch)}" data-input="plantSearch">`;
+  o += `<button class="btn sec block" style="margin:0 0 12px" data-act="newPlant">➕ Dodaj własną roślinę</button>`;
+  for(const f in FAM){
+    const list = allPlants().filter(p => p.fam===f && (!q || p.name.toLowerCase().includes(q)));
+    if(!list.length) continue;
+    o += `<h3><span style="color:${FAM[f].color}">●</span> ${FAM[f].name}</h3>
+      <div class="muted small" style="margin:-4px 0 8px">${FAM[f].wait>1 ? `Na to samo miejsce po ${lata(FAM[f].wait-1)} przerwy` : 'Bez wymogu płodozmianu'}</div><div class="card">`;
+    for(const p of list) o += `<div class="item" data-act="openPlant" data-id="${p.id}"><span class="em">${p.e}</span><div class="grow"><b>${esc(p.name)}</b>${p.mine?' <span class="tag">własna</span>':''}</div><span class="chev">›</span></div>`;
+    o += `</div>`;
+  }
+  return o;
+}
+
+function vWiecej(){
+  const ver = window.Android && Android.version ? Android.version() : 'przeglądarka';
+  return `<div class="card"><h2>Kopia zapasowa</h2>
+    <p class="muted small">Dane są zapisane tylko w tym telefonie. Rób kopię co jakiś czas – przyda się przy zmianie telefonu.</p>
+    <div class="btns"><button class="btn" data-act="exportData">💾 Zapisz kopię</button><button class="btn sec" data-act="importData">📂 Wczytaj kopię</button></div></div>
+  <div class="card"><h2>Ogród</h2>
+    <button class="btn sec block" data-act="editGarden">📐 Wymiary ogrodu</button>
+    <button class="btn sec block" data-act="sample">Wczytaj przykładowy ogród</button>
+    <button class="btn danger block" data-act="wipe">🗑️ Usuń wszystkie dane</button></div>
+  <div class="card"><h2>Jak to działa</h2>
+    <p class="small">• Położenie grządki podajesz w metrach od <b>lewej</b> i <b>górnej</b> krawędzi ogrodu (albo tunelu, jeśli grządka jest w tunelu).<br>
+    • Każdy rok ma osobne wpisy – strzałkami u góry przechodzisz między latami.<br>
+    • Ostrzeżenia o płodozmianie biorą pod uwagę rodzinę roślin i to, co rosło na grządce w poprzednich latach.<br>
+    • Sąsiedztwo sprawdzane jest dla grządek oddalonych o najwyżej 1 m.</p>
+    <p class="muted small">Moje Grządki · wersja ${esc(ver)}</p></div>`;
+}
+
+/* ================== NAKŁADKI ================== */
+let stack = [];   // [{type, id, data}]
+function push(l){ stack.push(l); renderLayers(); window.scrollTo(0,0); }
+function pop(){ stack.pop(); renderLayers(); }
+window.goBack = function(){ if(stack.length){ pop(); return true; } if(view!=='plan'){ view='plan'; render(); return true; } return false; };
+
+function renderLayers(){
+  const box = $('#layers');
+  // nie przebudowujemy formularzy przy każdej zmianie – tylko gdy zmienia się stos
+  const sig = stack.map(l=>l.type+':'+(l.id||'')+':'+(l.v||0)).join('|');
+  if(box.dataset.sig === sig && !renderLayers.force) return;
+  renderLayers.force = false;
+  box.dataset.sig = sig;
+  const grew = stack.length > (+box.dataset.n||0); box.dataset.n = stack.length;
+  box.innerHTML = stack.map((l,i) => `<div class="layer${grew&&i===stack.length-1?' anim':''}" style="z-index:${20+i}">${LAYERS[l.type](l)}</div>`).join('');
+  const top = stack[stack.length-1];
+  if(top && LAYERS_AFTER[top.type]) LAYERS_AFTER[top.type](top);
+}
+function refreshLayers(){ renderLayers.force = true; renderLayers(); }
+const head = (title, extra='') => `<header><button class="back" data-act="back">←</button><h1>${title}</h1>${extra}</header>`;
+
+const LAYERS = {
+  bed(l){
+    const b = bedById(l.id); if(!b) return head('Grządka')+'<main>Brak grządki.</main>';
+    const t = b.tunnel ? tunnelById(b.tunnel) : null;
+    const now = plantingsOf(b.id, Y);
+    const hist = D.plantings.filter(p => p.bed===b.id && p.year!==Y).sort((a,c)=>c.year-a.year);
+    const years = [...new Set(hist.map(p=>p.year))];
+    const blocked = blockedFamilies(b.id, Y);
+    const nbs = neighbors(b);
+    return head(esc(b.name)) + `<main>
+      <div class="card">
+        <div><span class="tag ${t?'t':''}">${t?'⛺ '+esc(t.name):'🟫 w gruncie'}</span><span class="tag">${fmt(b.w)} × ${fmt(b.h)} m</span><span class="tag">${fmt(b.w*b.h)} m²</span></div>
+        <div class="muted small" style="margin-top:8px">Położenie: ${fmt(b.x)} m od lewej, ${fmt(b.y)} m od góry ${t?'tunelu':'ogrodu'}.
+        ${nbs.length?`<br>Sąsiednie grządki: ${nbs.map(n=>esc(n.name)).join(', ')}.`:''}</div>
+        <div class="btns" style="margin-top:10px"><button class="btn sec sm" data-act="editBed" data-id="${b.id}">✎ Edytuj</button></div>
+      </div>
+      ${blocked.length ? `<div class="warn info"><b>Planowanie ${Y}:</b> tutaj lepiej nie sadzić: ${blocked.map(x=>`${FAM[x.fam].name.toLowerCase()} (rosły w ${x.last}, można od ${x.until})`).join('; ')}.</div>` : ''}
+      <h3>Rok ${Y}</h3>
+      ${now.length ? now.map(p => plantingCard(p) + warnHtml(warningsFor(p).filter(w=>w.lvl!=='ok'))).join('') : `<div class="muted small">Nic nie zapisano na ${Y}.</div>`}
+      <button class="btn block" data-act="newPlanting" data-bed="${b.id}">＋ Dodaj uprawę na ${Y}</button>
+      <h3>Historia</h3>
+      ${years.length ? years.map(y => `<div class="card"><b>${y}</b>${hist.filter(p=>p.year===y).map(plantingCard).join('')}</div>`).join('') : '<div class="muted small">Brak wpisów z innych lat.</div>'}
+    </main>`;
+  },
+
+  bedForm(l){
+    const b = l.data;
+    const tOpts = `<option value="">🟫 W gruncie</option>` + D.tunnels.map(t=>`<option value="${t.id}" ${b.tunnel===t.id?'selected':''}>⛺ ${esc(t.name)}</option>`).join('');
+    const ref = b.tunnel ? 'tunelu' : 'ogrodu';
+    return head(l.isNew ? 'Nowa grządka' : 'Edytuj grządkę') + `<main>
+      <label>Nazwa</label><input data-f="name" value="${esc(b.name)}" placeholder="np. Grządka 1, Przy płocie">
+      <label>Gdzie</label><select data-f="tunnel">${tOpts}</select>
+      <div class="two"><div><label>Długość (poziomo) m</label><input data-f="w" inputmode="decimal" value="${fmt(b.w)}"></div>
+        <div><label>Szerokość (pionowo) m</label><input data-f="h" inputmode="decimal" value="${fmt(b.h)}"></div></div>
+      <button class="btn sec sm" style="margin-top:8px" data-act="rotate">↻ Obróć</button>
+      <div class="two"><div><label>Od lewej krawędzi ${ref} (m)</label><input data-f="x" inputmode="decimal" value="${fmt(b.x)}"></div>
+        <div><label>Od górnej krawędzi ${ref} (m)</label><input data-f="y" inputmode="decimal" value="${fmt(b.y)}"></div></div>
+      <div class="hint">Wymiary i położenie możesz wpisać na oko. Na podglądzie grządka jest obrysowana na czerwono.</div>
+      <div id="formWarn"></div>
+      <div class="mapwrap" id="preview" style="margin-top:10px">${renderMap({bed:b})}</div>
+      <button class="btn block" data-act="saveBed">Zapisz</button>
+      ${l.isNew?'':`<button class="btn danger block" data-act="delBed">Usuń grządkę</button>`}
+    </main>`;
+  },
+
+  tunnelForm(l){
+    const t = l.data;
+    return head(l.isNew ? 'Nowy tunel' : 'Edytuj tunel') + `<main>
+      <label>Nazwa</label><input data-f="name" value="${esc(t.name)}" placeholder="np. Tunel duży">
+      <div class="two"><div><label>Długość (poziomo) m</label><input data-f="w" inputmode="decimal" value="${fmt(t.w)}"></div>
+        <div><label>Szerokość (pionowo) m</label><input data-f="h" inputmode="decimal" value="${fmt(t.h)}"></div></div>
+      <button class="btn sec sm" style="margin-top:8px" data-act="rotate">↻ Obróć</button>
+      <div class="two"><div><label>Od lewej krawędzi ogrodu (m)</label><input data-f="x" inputmode="decimal" value="${fmt(t.x)}"></div>
+        <div><label>Od górnej krawędzi ogrodu (m)</label><input data-f="y" inputmode="decimal" value="${fmt(t.y)}"></div></div>
+      <div class="hint">Grządki w tunelu dodajesz osobno – wybierasz przy nich ten tunel.</div>
+      <div id="formWarn"></div>
+      <div class="mapwrap" id="preview" style="margin-top:10px">${renderMap({tunnel:t})}</div>
+      <button class="btn block" data-act="saveTunnel">Zapisz</button>
+      ${l.isNew?'':`<button class="btn danger block" data-act="delTunnel">Usuń tunel</button>`}
+    </main>`;
+  },
+
+  gardenForm(l){
+    const g = l.data;
+    return head('Wymiary ogrodu') + `<main>
+      <p class="muted small">Prostokąt, w którym mieszczą się wszystkie grządki i tunele. Wystarczy na oko.</p>
+      <div class="two"><div><label>Długość (poziomo) m</label><input data-f="w" inputmode="decimal" value="${fmt(g.w)}"></div>
+        <div><label>Szerokość (pionowo) m</label><input data-f="h" inputmode="decimal" value="${fmt(g.h)}"></div></div>
+      <button class="btn block" data-act="saveGarden">Zapisz</button>
+    </main>`;
+  },
+
+  plantingForm(l){
+    const p = l.data;
+    const b = bedById(p.bed);
+    let opts = '<option value="">– wybierz –</option>';
+    for(const f in FAM){
+      const list = allPlants().filter(x=>x.fam===f);
+      if(list.length) opts += `<optgroup label="${FAM[f].name}">` + list.map(x=>`<option value="${x.id}" ${p.plant===x.id?'selected':''}>${x.e} ${esc(x.name)}</option>`).join('') + '</optgroup>';
+    }
+    return head(l.isNew ? 'Nowa uprawa' : 'Edytuj uprawę') + `<main>
+      <div class="muted">${esc(b?b.name:'')} ${b&&b.tunnel?'· ⛺ '+esc((tunnelById(b.tunnel)||{}).name||''):'· w gruncie'}</div>
+      <label>Roślina</label><select data-f="plant">${opts}</select>
+      <div id="plantInfo"></div>
+      <div class="two"><div><label>Rok</label><input data-f="year" inputmode="numeric" value="${p.year}"></div>
+        <div><label>Część grządki</label><input data-f="part" value="${esc(p.part)}" placeholder="np. lewa połowa"></div></div>
+      <div class="two"><div><label>Siew</label><input type="date" data-f="sow" value="${esc(p.sow)}"></div>
+        <div><label>Posadzenie</label><input type="date" data-f="plantDate" value="${esc(p.plantDate)}"></div></div>
+      <label>Zbiór</label><input type="date" data-f="harvest" value="${esc(p.harvest)}">
+      <label>Plon</label><input data-f="yieldTxt" value="${esc(p.yieldTxt)}" placeholder="np. 20 kg, dobry urodzaj">
+      <label>Notatki</label><textarea data-f="notes" placeholder="np. mszyca w lipcu, odmiana Malinowy Ożarowski">${esc(p.notes)}</textarea>
+      <button class="btn block" data-act="savePlanting">Zapisz</button>
+      ${l.isNew?'':`<button class="btn danger block" data-act="delPlanting">Usuń wpis</button>`}
+    </main>`;
+  },
+
+  plant(l){
+    const p = plantById(l.id); if(!p) return head('Roślina')+'<main>Brak.</main>';
+    const fam = FAM[p.fam] || FAM.inne;
+    const names = ids => ids.map(i=>`${pEm(i)} ${esc(pName(i))}`).join(', ');
+    // sąsiedzi wynikający z obu stron
+    const all = allPlants();
+    const good = all.filter(x => relation(p.id, x.id)==='good').map(x=>x.id);
+    const bad = all.filter(x => relation(p.id, x.id)==='bad').map(x=>x.id);
+    return head(`${p.e} ${esc(p.name)}`) + `<main>
+      <div class="card"><span class="tag" style="background:${fam.color};color:#222">${fam.name}</span>
+        <div class="small" style="margin-top:8px">${fam.wait>1?`Na to samo miejsce wracaj po ${lata(fam.wait-1)} przerwy.`:'Bez wymogu płodozmianu.'}</div></div>
+      ${p.grunt||p.tunel ? `<div class="card"><h2>Terminy</h2>
+        ${p.grunt?`<div class="small"><b>🟫 W gruncie:</b> ${esc(p.grunt)}</div>`:''}
+        ${p.tunel?`<div class="small" style="margin-top:8px"><b>⛺ W tunelu:</b> ${esc(p.tunel)}</div>`:''}</div>`:''}
+      ${good.length||bad.length ? `<div class="card"><h2>Sąsiedztwo</h2>
+        ${good.length?`<div class="warn ok"><b>Lubi:</b> ${names(good)}</div>`:''}
+        ${bad.length?`<div class="warn warn"><b>Nie lubi:</b> ${names(bad)}</div>`:''}</div>`:''}
+      ${p.mine?`<button class="btn danger block" data-act="delPlant" data-id="${p.id}">Usuń tę roślinę</button>`:''}
+    </main>`;
+  },
+
+  plantForm(l){
+    const p = l.data;
+    return head('Własna roślina') + `<main>
+      <label>Nazwa</label><input data-f="name" value="${esc(p.name)}" placeholder="np. Topinambur">
+      <label>Rodzina (ważna dla płodozmianu)</label><select data-f="fam">${Object.keys(FAM).map(f=>`<option value="${f}" ${p.fam===f?'selected':''}>${FAM[f].name}</option>`).join('')}</select>
+      <label>Ikonka (emoji, opcjonalnie)</label><input data-f="e" value="${esc(p.e)}" placeholder="🌱">
+      <button class="btn block" data-act="savePlant">Zapisz</button>
+    </main>`;
+  },
+};
+
+// po narysowaniu formularza – podpinamy podgląd na żywo
+const LAYERS_AFTER = {
+  bedForm: l => liveForm(l, 'bed'),
+  tunnelForm: l => liveForm(l, 'tunnel'),
+  plantingForm: l => { liveForm(l, null); plantInfo(l); },
+  gardenForm: l => liveForm(l, null),
+  plantForm: l => liveForm(l, null),
+};
+function topLayerEl(){ const ls = document.querySelectorAll('#layers .layer'); return ls[ls.length-1]; }
+function liveForm(l, kind){
+  const el = topLayerEl();
+  el.querySelectorAll('[data-f]').forEach(inp => {
+    const upd = () => {
+      const f = inp.dataset.f; let v = inp.value;
+      if(['w','h','x','y'].includes(f)) { v = num(v); if(v===null) return; }
+      if(f==='year') { v = parseInt(v); if(!v) return; }
+      if(f==='tunnel') v = v || null;
+      l.data[f] = v;
+      if(kind) { el.querySelector('#preview').innerHTML = renderMap({[kind]: l.data}); checkFit(l, kind); }
+      if(f==='tunnel') { // zmiana podpisu pól położenia
+        el.querySelectorAll('label').forEach(lb => { lb.textContent = lb.textContent.replace(/(tunelu|ogrodu)/, v ? 'tunelu' : 'ogrodu'); });
+      }
+      if(l.type==='plantingForm') plantInfo(l);
+    };
+    inp.addEventListener('input', upd); inp.addEventListener('change', upd);
+  });
+  if(kind) checkFit(l, kind);
+}
+function checkFit(l, kind){
+  const el = topLayerEl(); const box = el.querySelector('#formWarn'); if(!box) return;
+  const r = l.data; const msgs = [];
+  if(kind==='bed' && r.tunnel){
+    const t = tunnelById(r.tunnel);
+    if(t && (r.x+r.w > t.w+0.01 || r.y+r.h > t.h+0.01)) msgs.push(`Grządka wystaje poza tunel (${fmt(t.w)} × ${fmt(t.h)} m).`);
+  } else {
+    const a = kind==='bed' ? absRect(r) : r;
+    if(a.x+a.w > D.garden.w+0.01 || a.y+a.h > D.garden.h+0.01) msgs.push(`Wystaje poza ogród (${fmt(D.garden.w)} × ${fmt(D.garden.h)} m) – popraw położenie albo powiększ ogród.`);
+  }
+  box.innerHTML = msgs.map(m=>`<div class="warn warn">${m}</div>`).join('');
+}
+function plantInfo(l){
+  const el = topLayerEl(); const box = el.querySelector('#plantInfo'); if(!box) return;
+  const p = l.data; const pl = plantById(p.plant); const b = bedById(p.bed);
+  if(!pl){ box.innerHTML = ''; return; }
+  const tip = b && b.tunnel ? pl.tunel : pl.grunt;
+  box.innerHTML = (tip ? `<div class="warn info">${b&&b.tunnel?'⛺ W tunelu':'🟫 W gruncie'}: ${esc(tip)}</div>` : '') + warnHtml(warningsFor(p));
+}
+
+/* ================== AKCJE ================== */
+function sample(){
+  const t = {id:uid(), name:'Tunel', x:2, y:9, w:8, h:4};
+  const beds = [
+    {id:uid(), name:'Grządka 1', x:2, y:1, w:5, h:1.2, tunnel:null},
+    {id:uid(), name:'Grządka 2', x:2, y:3, w:5, h:1.2, tunnel:null},
+    {id:uid(), name:'Grządka 3', x:2, y:5, w:5, h:1.2, tunnel:null},
+    {id:uid(), name:'Ziemniaki', x:10, y:1, w:8, h:5, tunnel:null},
+    {id:uid(), name:'Lewa', x:0.3, y:0.5, w:7.4, h:1.2, tunnel:t.id},
+    {id:uid(), name:'Prawa', x:0.3, y:2.3, w:7.4, h:1.2, tunnel:t.id},
+  ];
+  const y0 = Y;
+  const P = (bed, year, plant, extra={}) => ({id:uid(), bed:bed.id, year, plant, part:'', sow:'', plantDate:'', harvest:'', yieldTxt:'', notes:'', ...extra});
+  D = {garden:{w:20,h:15}, tunnels:[t], beds, myPlants:[], plantings:[
+    P(beds[0], y0-1, 'marchew'), P(beds[0], y0-1, 'cebula', {part:'brzeg'}),
+    P(beds[1], y0-1, 'kapusta', {yieldTxt:'12 główek'}),
+    P(beds[2], y0-1, 'fasola'),
+    P(beds[3], y0-1, 'ziemniak', {yieldTxt:'ok. 80 kg'}),
+    P(beds[4], y0-1, 'pomidor', {plantDate:`${y0-1}-05-01`, notes:'zaraza pod koniec sierpnia'}),
+    P(beds[5], y0-1, 'ogorek'),
+    P(beds[0], y0, 'fasola'),
+    P(beds[1], y0, 'cebula'),
+    P(beds[3], y0, 'ziemniak'),
+    P(beds[4], y0, 'pomidor', {sow:`${y0}-03-10`, plantDate:`${y0}-04-25`}),
+    P(beds[5], y0, 'ogorek', {part:'połowa'}), P(beds[5], y0, 'koper', {part:'brzeg'}),
+  ]};
+  save(); view='plan'; stack=[]; render(); toast('Wczytano przykładowy ogród');
+}
+
+const ACT = {
+  back: () => pop(),
+  yearPrev: () => { Y--; render(); refreshLayers(); },
+  yearNext: () => { Y++; render(); refreshLayers(); },
+  zoomIn: () => { zoom = Math.min(6, zoom*1.5); render(); },
+  zoomOut: () => { zoom = Math.max(0.5, zoom/1.5); render(); },
+  zoomFit: () => { zoom = 1; render(); },
+  openBed: d => push({type:'bed', id:d.id}),
+  openTunnel: d => { const t = tunnelById(d.id); if(t) push({type:'tunnelForm', id:t.id, data:{...t}}); },
+  openPlant: d => push({type:'plant', id:d.id}),
+  newBed: () => push({type:'bedForm', isNew:true, data:{id:uid(), name:'Grządka '+(D.beds.length+1), x:1, y:1, w:4, h:1.2, tunnel:null}}),
+  editBed: d => { const b = bedById(d.id); push({type:'bedForm', id:b.id, data:{...b}}); },
+  newTunnel: () => push({type:'tunnelForm', isNew:true, data:{id:uid(), name:'Tunel '+(D.tunnels.length+1), x:1, y:1, w:6, h:3}}),
+  editGarden: () => push({type:'gardenForm', data:{...D.garden}}),
+  rotate: () => { const l = stack[stack.length-1]; [l.data.w, l.data.h] = [l.data.h, l.data.w]; l.v=(l.v||0)+1; renderLayers(); },
+  saveBed: () => {
+    const l = stack[stack.length-1], b = l.data;
+    if(!b.name.trim()) return toast('Podaj nazwę');
+    if(!(b.w>0 && b.h>0)) return toast('Podaj wymiary większe od zera');
+    const i = D.beds.findIndex(x=>x.id===b.id);
+    if(i>=0) D.beds[i] = b; else D.beds.push(b);
+    save(); pop(); render(); toast('Zapisano grządkę');
+  },
+  delBed: () => {
+    const b = stack[stack.length-1].data;
+    const n = plantingsOf(b.id).length;
+    if(!confirm(`Usunąć grządkę „${b.name}”${n?` razem z ${n} wpisami historii`:''}?`)) return;
+    D.beds = D.beds.filter(x=>x.id!==b.id); D.plantings = D.plantings.filter(p=>p.bed!==b.id);
+    save(); stack = stack.filter(l=>!(l.type==='bed' && l.id===b.id)); stack.pop(); render(); toast('Usunięto');
+  },
+  saveTunnel: () => {
+    const t = stack[stack.length-1].data;
+    if(!t.name.trim()) return toast('Podaj nazwę');
+    if(!(t.w>0 && t.h>0)) return toast('Podaj wymiary większe od zera');
+    const i = D.tunnels.findIndex(x=>x.id===t.id);
+    if(i>=0) D.tunnels[i] = t; else D.tunnels.push(t);
+    save(); pop(); render(); toast('Zapisano tunel');
+  },
+  delTunnel: () => {
+    const t = stack[stack.length-1].data;
+    const inside = D.beds.filter(b=>b.tunnel===t.id);
+    if(!confirm(`Usunąć tunel „${t.name}”?${inside.length?` Grządki z tunelu (${inside.length}) zostaną przeniesione do gruntu w tym samym miejscu.`:''}`)) return;
+    for(const b of inside){ b.x += t.x; b.y += t.y; b.tunnel = null; }
+    D.tunnels = D.tunnels.filter(x=>x.id!==t.id);
+    save(); pop(); render(); toast('Usunięto tunel');
+  },
+  saveGarden: () => {
+    const g = stack[stack.length-1].data;
+    if(!(g.w>0 && g.h>0)) return toast('Podaj wymiary większe od zera');
+    D.garden = {w:g.w, h:g.h}; save(); pop(); render(); toast('Zapisano');
+  },
+  newPlanting: d => push({type:'plantingForm', isNew:true, data:{id:uid(), bed:d.bed, year:Y, plant:'', part:'', sow:'', plantDate:'', harvest:'', yieldTxt:'', notes:''}}),
+  editPlanting: d => { const p = D.plantings.find(x=>x.id===d.id); if(p) push({type:'plantingForm', id:p.id, data:{...p}}); },
+  savePlanting: () => {
+    const p = stack[stack.length-1].data;
+    if(!p.plant) return toast('Wybierz roślinę');
+    p.year = parseInt(p.year) || Y;
+    const i = D.plantings.findIndex(x=>x.id===p.id);
+    if(i>=0) D.plantings[i] = p; else D.plantings.push(p);
+    save(); pop(); render(); refreshLayers();
+    const probs = warningsFor(p).filter(w=>w.lvl!=='ok').length;
+    toast(probs ? 'Zapisano – sprawdź ostrzeżenia ⚠️' : 'Zapisano');
+  },
+  delPlanting: () => {
+    const p = stack[stack.length-1].data;
+    if(!confirm('Usunąć ten wpis?')) return;
+    D.plantings = D.plantings.filter(x=>x.id!==p.id); save(); pop(); render(); refreshLayers(); toast('Usunięto');
+  },
+  newPlant: () => push({type:'plantForm', data:{id:'c_'+uid(), name:'', fam:'inne', e:''}}),
+  savePlant: () => {
+    const p = stack[stack.length-1].data;
+    if(!p.name.trim()) return toast('Podaj nazwę');
+    D.myPlants.push({id:p.id, name:p.name.trim(), fam:p.fam, e:p.e.trim()});
+    save(); pop(); render(); toast('Dodano roślinę');
+  },
+  delPlant: d => {
+    const n = D.plantings.filter(p=>p.plant===d.id).length;
+    if(n) return toast(`Ta roślina jest w ${n} wpisach – najpierw je usuń lub zmień`);
+    if(!confirm('Usunąć roślinę?')) return;
+    D.myPlants = D.myPlants.filter(p=>p.id!==d.id); save(); pop(); render();
+  },
+  sample: () => { if((D.beds.length || D.plantings.length) && !confirm('Zastąpić obecne dane przykładowym ogrodem?')) return; sample(); },
+  wipe: () => { if(!confirm('Na pewno usunąć WSZYSTKIE dane? Tego nie da się cofnąć.')) return; D = emptyData(); save(); stack=[]; view='plan'; render(); toast('Usunięto dane'); },
+  exportData: () => {
+    const json = JSON.stringify({app:'MojeGrzadki', ver:1, date:new Date().toISOString(), data:D}, null, 1);
+    const name = `grzadki-kopia-${new Date().toISOString().slice(0,10)}.json`;
+    if(window.Android && Android.saveBackup) Android.saveBackup(json, name);
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download = name; a.click(); }
+  },
+  importData: () => $('#importFile').click(),
+};
+
+$('#importFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(r.result); const d = j.data || j;
+      if(!d.beds || !d.plantings) throw 0;
+      if(!confirm('Wczytać kopię? Obecne dane zostaną zastąpione.')) return;
+      D = d; load.fix(); save(); stack=[]; render(); toast('Wczytano kopię');
+    } catch(err){ toast('To nie jest poprawny plik kopii'); }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+});
+load.fix = () => { const e = emptyData(); for(const k in e) if(D[k]===undefined) D[k]=e[k]; };
+
+document.addEventListener('click', e => {
+  const nb = e.target.closest('#nav button');
+  if(nb){ view = nb.dataset.view; stack=[]; render(); window.scrollTo(0,0); return; }
+  const el = e.target.closest('[data-act]');
+  if(el && ACT[el.dataset.act]){ e.preventDefault(); ACT[el.dataset.act](el.dataset); }
+});
+document.addEventListener('input', e => {
+  if(e.target.dataset.input === 'plantSearch'){
+    plantSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const inp = document.querySelector('[data-input="plantSearch"]'); inp.focus(); inp.setSelectionRange(pos,pos);
+  }
+});
+window.addEventListener('resize', () => { if(view==='plan') render(); });
+
+load();
+render();
+</script>
+</body>
+</html>
