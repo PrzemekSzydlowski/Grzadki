@@ -74,6 +74,13 @@
   .layer header{background:#fff;color:var(--text);border-bottom:1px solid var(--line)}
   .layer header button.back{background:none;border:0;font-size:24px;padding:0 6px 0 0;color:var(--text)}
   .layer main{padding-bottom:40px}
+  #mapBox svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.editing #mapBox svg{touch-action:none}
+  #trash{position:fixed;left:12px;right:12px;bottom:70px;height:76px;border-radius:16px;z-index:40;display:none;
+    align-items:center;justify-content:center;font-size:17px;font-weight:600;background:#F6DEDA;color:var(--bad);
+    border:2px dashed var(--bad);box-shadow:0 4px 14px rgba(0,0,0,.15)}
+  #trash.on{display:flex}
+  #trash.hot{background:var(--bad);color:#fff;transform:scale(1.04)}
   #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2A2A22;color:#fff;padding:10px 16px;
     border-radius:20px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
   #toast.on{opacity:.95}
@@ -99,6 +106,7 @@
 </nav>
 <div id="layers"></div>
 <div id="toast"></div>
+<div id="trash">🗑️ Upuść tutaj, żeby usunąć</div>
 <input type="file" id="importFile" accept="application/json,.json" style="display:none">
 
 <script>
@@ -424,7 +432,7 @@ function renderMap(opts={}){
     const ps = plantingsOf(b.id, Y);
     const fs = Math.max(8, Math.min(13, Math.min(r.w, r.h)*s*0.28));
     const cx = (r.x+r.w/2)*s, cy = (r.y+r.h/2)*s;
-    o += `<g ${opts.edit?'data-drag="bed"':'data-act="openBed"'} data-id="${b.id}">
+    o += `<g ${opts.edit?'data-drag="bed"':'data-act="openBed"'} data-id="${b.id}" data-tn="${b.tunnel||''}">
       <rect x="${r.x*s}" y="${r.y*s}" width="${r.w*s}" height="${r.h*s}" rx="3" fill="${col}" stroke="${hl?'#E0402F':'#6B4A2B'}" stroke-width="${hl?3:1.5}"/>
       <text x="${cx}" y="${cy - (ps.length?fs*0.15:-fs*0.35)}" font-size="${fs}" font-weight="600" fill="#2A2A22" text-anchor="middle">${esc(b.name)}</text>
       ${ps.length ? `<text x="${cx}" y="${cy+fs*1.05}" font-size="${fs*1.1}" text-anchor="middle">${ps.slice(0,4).map(p=>pEm(p.plant)).join('')}</text>` : ''}
@@ -438,6 +446,7 @@ function renderMap(opts={}){
 /* ================== WIDOKI ================== */
 function render(){
   $('#yearLbl').textContent = Y;
+  document.body.classList.toggle('editing', editMode && view==='plan');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view===view));
   const m = $('#main');
   m.innerHTML = ({plan:vPlan, sezon:vSezon, grzadki:vGrzadki, rosliny:vRosliny, wiecej:vWiecej})[view]();
@@ -480,7 +489,7 @@ function vPlan(){
     <button class="btn sec sm" data-act="zoomFit">Dopasuj</button>
     <button class="btn sec sm" data-act="zoomIn">+</button>
   </div>
-  ${editMode ? `<div class="warn info small">Przeciągnij grządkę lub tunel palcem w nowe miejsce. Zaznaczony element ma czerwony uchwyt w rogu – ciągnij go, żeby zmienić rozmiar. Grządkę upuszczoną w tunelu aplikacja sama do niego przypisze.</div>` : ''}
+  ${editMode ? `<div class="warn info small">Przeciągnij grządkę lub tunel palcem w nowe miejsce. Zaznaczony element ma czerwony uchwyt w rogu – ciągnij go, żeby zmienić rozmiar. Grządkę upuszczoną w tunelu aplikacja sama do niego przypisze. Żeby usunąć – przeciągnij na kosz.</div>` : ''}
   <div class="mapwrap" id="mapBox">${renderMap({zoom, edit:editMode})}</div>
   <div id="editPanel">${editPanel()}</div>
   <div class="legend">
@@ -488,7 +497,7 @@ function vPlan(){
     ${fams.map(f=>`<span><i style="background:${FAM[f].color}"></i>${FAM[f].name}</span>`).join('')}
     <span><i style="background:#BFD9EE;border:1px dashed #4A86B8"></i>tunel</span>
   </div>
-  <p class="muted small">Dotknij grządki, żeby zobaczyć, co na niej rośnie i co rosło w poprzednich latach. Wymiary ogrodu: ${fmt(D.garden.w)} × ${fmt(D.garden.h)} m.</p>
+  <p class="muted small">Dotknij grządki, żeby zobaczyć, co na niej rośnie i co rosło w poprzednich latach. Przytrzymaj grządkę lub tunel, żeby go przesunąć albo usunąć (pojawi się kosz). Wymiary ogrodu: ${fmt(D.garden.w)} × ${fmt(D.garden.h)} m.</p>
   <button class="btn block" data-act="newBed">➕ Dodaj grządkę</button>`;
 }
 
@@ -819,20 +828,7 @@ const ACT = {
     [o.w, o.h] = [o.h, o.w]; o.x = Math.max(0, snap(cx - o.w/2)); o.y = Math.max(0, snap(cy - o.h/2));
     save(); render();
   },
-  selDelete: () => {
-    const o = selObj(); if(!o) return;
-    if(sel.kind==='bed'){
-      const n = plantingsOf(o.id).length;
-      if(!confirm(`Usunąć grządkę „${o.name}”${n?` razem z ${n} wpisami historii`:''}?`)) return;
-      D.beds = D.beds.filter(x=>x.id!==o.id); D.plantings = D.plantings.filter(p=>p.bed!==o.id);
-    } else {
-      const inside = D.beds.filter(b=>b.tunnel===o.id);
-      if(!confirm(`Usunąć tunel „${o.name}”?${inside.length?` Grządki z tunelu (${inside.length}) zostaną w tym samym miejscu, w gruncie.`:''}`)) return;
-      for(const b of inside){ b.x += o.x; b.y += o.y; b.tunnel = null; }
-      D.tunnels = D.tunnels.filter(x=>x.id!==o.id);
-    }
-    sel = null; save(); render(); toast('Usunięto');
-  },
+  selDelete: () => { const o = selObj(); if(o && deleteObj(sel.kind, o)) render(); },
   selDetails: () => { const o = selObj(); if(!o) return; if(sel.kind==='bed') push({type:'bed', id:o.id}); else push({type:'tunnelForm', id:o.id, data:{...o}}); },
   openBed: d => push({type:'bed', id:d.id}),
   openTunnel: d => { const t = tunnelById(d.id); if(t) push({type:'tunnelForm', id:t.id, data:{...t}}); },
@@ -936,6 +932,7 @@ $('#importFile').addEventListener('change', e => {
 load.fix = () => { const e = emptyData(); for(const k in e) if(D[k]===undefined) D[k]=e[k]; };
 
 document.addEventListener('click', e => {
+  if(suppressClick && e.target.closest && e.target.closest('#mapBox')){ suppressClick = false; e.preventDefault(); return; }
   const nb = e.target.closest('#nav button');
   if(nb){ view = nb.dataset.view; stack=[]; editMode=false; sel=null; render(); window.scrollTo(0,0); return; }
   const el = e.target.closest('[data-act]');
@@ -966,51 +963,125 @@ function redrawMap(){
   const box = $('#mapBox'); if(box) box.innerHTML = renderMap({zoom, edit:true});
   const p = $('#editPanel'); if(p) p.innerHTML = editPanel();
 }
+/* Przeciąganie: element w DOM NIE jest podmieniany w trakcie ruchu (tylko transform),
+   bo na dotyku zdarzenia trafiają do elementu, którego dotknięto – podmiana go "gubi". */
+const LONG_PRESS = 450;
+let press = null, suppressClick = false;
+const trashEl = () => $('#trash');
+function overTrash(x, y){
+  const r = trashEl().getBoundingClientRect();
+  return trashEl().classList.contains('on') && x>=r.left && x<=r.right && y>=r.top && y<=r.bottom;
+}
+function itemKind(h){
+  if(h.dataset.resize) return h.dataset.resize;
+  if(h.dataset.drag) return h.dataset.drag;
+  return h.dataset.act === 'openBed' ? 'bed' : 'tunnel';
+}
+function startDrag(h, x, y, pointerId){
+  const svg = h.closest('svg');
+  const kind = itemKind(h);
+  const id = h.dataset.id;
+  const obj = kind==='bed' ? bedById(id) : tunnelById(id);
+  if(!obj) return;
+  sel = {kind, id};
+  const mode = h.dataset.resize ? 'resize' : 'move';
+  const g = mode==='resize' ? h.parentNode : h;   // <g> całego elementu
+  const a = kind==='bed' ? absRect(obj) : {x:obj.x, y:obj.y, w:obj.w, h:obj.h};
+  // przy przesuwaniu tunelu jadą też jego grządki
+  const extra = kind==='tunnel' ? [...svg.querySelectorAll(`[data-tn="${id}"]`)] : [];
+  drag = {mode, kind, obj, g, extra, s:+svg.dataset.s, sx:x, sy:y, a, moved:false, dx:0, dy:0, w:obj.w, h:obj.h};
+  const rect = g.querySelector('rect'); rect.setAttribute('stroke', '#E0402F'); rect.setAttribute('stroke-width', '3');
+  g.parentNode.appendChild(g);   // na wierzch (to samo DOM-owe węzło, nie kopia)
+  try { $('#mapBox').setPointerCapture(pointerId); } catch(e){}
+  if(mode==='move') trashEl().classList.add('on');
+}
+document.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('#mapBox')) e.preventDefault(); });
 document.addEventListener('touchstart', e => {
   if(editMode && e.target.closest && e.target.closest('#mapBox [data-drag], #mapBox [data-resize]')) e.preventDefault();
 }, {passive:false});
+document.addEventListener('touchmove', e => { if(drag) e.preventDefault(); }, {passive:false});
+
 document.addEventListener('pointerdown', e => {
-  if(!editMode || !e.target.closest || !e.target.closest('#mapBox')) return;
-  const h = e.target.closest('[data-resize], [data-drag]');
-  if(!h){ if(sel){ sel = null; redrawMap(); } return; }
-  const svg = h.closest('svg');
-  const kind = h.dataset.resize || h.dataset.drag;
-  const obj = kind==='bed' ? bedById(h.dataset.id) : tunnelById(h.dataset.id);
-  if(!obj) return;
-  sel = {kind, id:obj.id};
-  const a = kind==='bed' ? absRect(obj) : {x:obj.x, y:obj.y, w:obj.w, h:obj.h};
-  drag = {mode: h.dataset.resize ? 'resize' : 'move', kind, obj, s:+svg.dataset.s, sx:e.clientX, sy:e.clientY, a, moved:false};
-  e.preventDefault();
-  redrawMap();
+  if(!e.target.closest || !e.target.closest('#mapBox')) return;
+  const h = e.target.closest('[data-resize], [data-drag], [data-act="openBed"], [data-act="openTunnel"]');
+  if(!h){ if(editMode && sel){ sel = null; redrawMap(); } return; }
+  if(editMode){
+    e.preventDefault();
+    startDrag(h, e.clientX, e.clientY, e.pointerId);
+  } else {
+    // przytrzymanie = przeciąganie + kosz
+    const pid = e.pointerId, x = e.clientX, y = e.clientY;
+    press = {x, y, timer: setTimeout(() => {
+      press = null;
+      startDrag(h, x, y, pid);
+      if(drag){ drag.fromPress = true; suppressClick = true; if(navigator.vibrate) navigator.vibrate(30); }
+    }, LONG_PRESS)};
+  }
 });
 document.addEventListener('pointermove', e => {
+  if(press && Math.hypot(e.clientX-press.x, e.clientY-press.y) > 8){ clearTimeout(press.timer); press = null; }
   if(!drag) return;
-  const dx = (e.clientX - drag.sx) / drag.s, dy = (e.clientY - drag.sy) / drag.s;
-  if(!drag.moved && Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy) < 4) return;
-  drag.moved = true;
-  const g = D.garden, o = drag.obj, a = drag.a;
-  if(drag.mode === 'move'){
-    const nx = Math.min(Math.max(0, snap(a.x+dx)), Math.max(0, snap(g.w-a.w)));
-    const ny = Math.min(Math.max(0, snap(a.y+dy)), Math.max(0, snap(g.h-a.h)));
-    if(drag.kind==='bed'){ o.tunnel = null; }   // na czas przeciągania liczone od rogu ogrodu
-    o.x = nx; o.y = ny;
+  const d = drag;
+  if(!d.moved && Math.hypot(e.clientX-d.sx, e.clientY-d.sy) < 4) return;
+  d.moved = true;
+  const G = D.garden, a = d.a;
+  const mx = (e.clientX - d.sx) / d.s, my = (e.clientY - d.sy) / d.s;
+  if(d.mode === 'move'){
+    const nx = Math.min(Math.max(0, snap(a.x+mx)), Math.max(0, snap(G.w-a.w)));
+    const ny = Math.min(Math.max(0, snap(a.y+my)), Math.max(0, snap(G.h-a.h)));
+    d.dx = nx - a.x; d.dy = ny - a.y;
+    const tr = `translate(${d.dx*d.s} ${d.dy*d.s})`;
+    d.g.setAttribute('transform', tr);
+    d.extra.forEach(x => x.setAttribute('transform', tr));
+    const over = overTrash(e.clientX, e.clientY);
+    trashEl().classList.toggle('hot', over);
+    d.g.style.opacity = over ? .45 : 1;
   } else {
-    o.w = Math.max(0.3, snap(a.w+dx));
-    o.h = Math.max(0.3, snap(a.h+dy));
+    d.w = Math.max(0.3, snap(a.w+mx)); d.h = Math.max(0.3, snap(a.h+my));
+    const r = d.g.querySelector('rect');
+    r.setAttribute('width', d.w*d.s); r.setAttribute('height', d.h*d.s);
+    d.g.querySelectorAll('[data-resize] circle').forEach(c => { c.setAttribute('cx', (a.x+d.w)*d.s); c.setAttribute('cy', (a.y+d.h)*d.s); });
   }
-  redrawMap();
 });
-function endDrag(){
+function deleteObj(kind, o){
+  if(kind==='bed'){
+    const n = plantingsOf(o.id).length;
+    if(!confirm(`Usunąć grządkę „${o.name}”${n?` razem z ${n} wpisami historii`:''}?`)) return false;
+    D.beds = D.beds.filter(x=>x.id!==o.id); D.plantings = D.plantings.filter(p=>p.bed!==o.id);
+  } else {
+    const inside = D.beds.filter(b=>b.tunnel===o.id);
+    if(!confirm(`Usunąć tunel „${o.name}”?${inside.length?` Grządki z tunelu (${inside.length}) zostaną w tym samym miejscu, w gruncie.`:''}`)) return false;
+    for(const b of inside){ b.x += o.x; b.y += o.y; b.tunnel = null; }
+    D.tunnels = D.tunnels.filter(x=>x.id!==o.id);
+  }
+  sel = null; save(); toast('Usunięto');
+  return true;
+}
+function endDrag(e){
+  if(press){ clearTimeout(press.timer); press = null; }
   if(!drag) return;
   const d = drag; drag = null;
-  if(d.moved && d.kind==='bed' && d.mode==='move'){
-    // upuszczona w tunelu? -> przypisz do tunelu (położenie względem tunelu)
-    const o = d.obj, cx = o.x + o.w/2, cy = o.y + o.h/2;
-    const t = D.tunnels.find(t => cx>=t.x && cx<=t.x+t.w && cy>=t.y && cy<=t.y+t.h);
-    if(t){ o.tunnel = t.id; o.x = snap(o.x - t.x); o.y = snap(o.y - t.y); }
+  const toTrash = d.mode==='move' && e && e.type==='pointerup' && overTrash(e.clientX, e.clientY);
+  trashEl().classList.remove('on', 'hot');
+  if(d.fromPress) editMode = true;     // po przytrzymaniu zostajemy w trybie układania
+  if(toTrash){
+    deleteObj(d.kind, d.obj);
+  } else if(d.moved){
+    const o = d.obj;
+    if(d.mode==='move'){
+      const nx = snap(d.a.x + d.dx), ny = snap(d.a.y + d.dy);
+      if(d.kind==='bed'){
+        o.tunnel = null; o.x = nx; o.y = ny;
+        // upuszczona w tunelu -> przypisz do tunelu (położenie względem tunelu)
+        const cx = o.x + o.w/2, cy = o.y + o.h/2;
+        const t = D.tunnels.find(t => cx>=t.x && cx<=t.x+t.w && cy>=t.y && cy<=t.y+t.h);
+        if(t){ o.tunnel = t.id; o.x = snap(o.x - t.x); o.y = snap(o.y - t.y); }
+      } else { o.x = nx; o.y = ny; }
+    } else { o.w = d.w; o.h = d.h; }
+    save();
   }
-  if(d.moved) save();
-  redrawMap();
+  setTimeout(() => { suppressClick = false; }, 400);
+  render();
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
