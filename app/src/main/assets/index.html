@@ -288,6 +288,9 @@ let Y = new Date().getFullYear();
 let view = 'plan';
 let zoom = 1;
 let plantSearch = '';
+let editMode = false;   // tryb układania grządek na planie
+let sel = null;         // zaznaczony element {kind:'bed'|'tunnel', id}
+let drag = null;
 
 /* ================== POMOCNICZE ================== */
 const $ = s => document.querySelector(s);
@@ -383,13 +386,16 @@ function bedColor(bedId, year){
   if(!ps.length) return null;
   return (FAM[famOf(ps[0].plant)] || FAM.inne).color;
 }
+// uchwyt do zmiany rozmiaru (prawy dolny róg zaznaczonego elementu)
+const handle = (x,y,kind,id) => `<g data-resize="${kind}" data-id="${id}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/>
+  <circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="#E0402F" stroke-width="3"/></g>`;
 function renderMap(opts={}){
   const g = D.garden;
   const wrapW = Math.min(window.innerWidth, 900) - 30;
   const s = Math.max(4, (wrapW / g.w) * (opts.zoom || 1));     // pikseli na metr
   const W = g.w*s, H = g.h*s, pad = 18;
   const step = g.w > 60 ? 10 : g.w > 25 ? 5 : 1;
-  let o = `<svg width="${W+pad}" height="${H+pad}" viewBox="${-pad} ${-pad} ${W+pad} ${H+pad}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">`;
+  let o = `<svg width="${W+pad}" height="${H+pad}" viewBox="${-pad} ${-pad} ${W+pad} ${H+pad}" data-s="${s}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">`;
   o += `<rect x="0" y="0" width="${W}" height="${H}" fill="#DCE8C8" stroke="#8BA46B" stroke-width="2" rx="4"/>`;
   for(let x=0; x<=g.w+0.001; x+=step){
     o += `<line x1="${x*s}" y1="0" x2="${x*s}" y2="${H}" stroke="#000" stroke-opacity="${x%5===0?.12:.05}"/>`;
@@ -402,25 +408,27 @@ function renderMap(opts={}){
   const tunnels = D.tunnels.map(t => opts.tunnel && opts.tunnel.id===t.id ? opts.tunnel : t);
   if(opts.tunnel && !D.tunnels.find(t=>t.id===opts.tunnel.id)) tunnels.push(opts.tunnel);
   for(const t of tunnels){
-    const hl = opts.tunnel && opts.tunnel.id===t.id;
-    o += `<g data-act="openTunnel" data-id="${t.id}"><rect x="${t.x*s}" y="${t.y*s}" width="${t.w*s}" height="${t.h*s}" rx="6"
+    const hl = (opts.tunnel && opts.tunnel.id===t.id) || (opts.edit && sel && sel.kind==='tunnel' && sel.id===t.id);
+    o += `<g ${opts.edit?'data-drag="tunnel"':'data-act="openTunnel"'} data-id="${t.id}"><rect x="${t.x*s}" y="${t.y*s}" width="${t.w*s}" height="${t.h*s}" rx="6"
       fill="#BFD9EE" fill-opacity=".55" stroke="${hl?'#E0402F':'#4A86B8'}" stroke-width="${hl?3:2}" stroke-dasharray="6 4"/>
-      <text x="${t.x*s+5}" y="${t.y*s+13}" font-size="11" font-weight="600" fill="#2C5675">⛺ ${esc(t.name)}</text></g>`;
+      <text x="${t.x*s+5}" y="${t.y*s+13}" font-size="11" font-weight="600" fill="#2C5675">⛺ ${esc(t.name)}</text>${hl&&opts.edit?handle((t.x+t.w)*s,(t.y+t.h)*s,'tunnel',t.id):''}</g>`;
   }
   const beds = D.beds.map(b => opts.bed && opts.bed.id===b.id ? opts.bed : b);
   if(opts.bed && !D.beds.find(b=>b.id===opts.bed.id)) beds.push(opts.bed);
+  if(opts.edit && sel && sel.kind==='bed') beds.sort((x,y) => (x.id===sel.id) - (y.id===sel.id));   // zaznaczona na wierzchu
   for(const b of beds){
     const t = b.tunnel ? tunnels.find(x=>x.id===b.tunnel) : null;
     const r = {x:(t?t.x:0)+b.x, y:(t?t.y:0)+b.y, w:b.w, h:b.h};
-    const hl = opts.bed && opts.bed.id===b.id;
+    const hl = (opts.bed && opts.bed.id===b.id) || (opts.edit && sel && sel.kind==='bed' && sel.id===b.id);
     const col = bedColor(b.id, Y) || '#C9A27A';
     const ps = plantingsOf(b.id, Y);
     const fs = Math.max(8, Math.min(13, Math.min(r.w, r.h)*s*0.28));
     const cx = (r.x+r.w/2)*s, cy = (r.y+r.h/2)*s;
-    o += `<g data-act="openBed" data-id="${b.id}">
+    o += `<g ${opts.edit?'data-drag="bed"':'data-act="openBed"'} data-id="${b.id}">
       <rect x="${r.x*s}" y="${r.y*s}" width="${r.w*s}" height="${r.h*s}" rx="3" fill="${col}" stroke="${hl?'#E0402F':'#6B4A2B'}" stroke-width="${hl?3:1.5}"/>
       <text x="${cx}" y="${cy - (ps.length?fs*0.15:-fs*0.35)}" font-size="${fs}" font-weight="600" fill="#2A2A22" text-anchor="middle">${esc(b.name)}</text>
       ${ps.length ? `<text x="${cx}" y="${cy+fs*1.05}" font-size="${fs*1.1}" text-anchor="middle">${ps.slice(0,4).map(p=>pEm(p.plant)).join('')}</text>` : ''}
+      ${hl&&opts.edit?handle((r.x+r.w)*s,(r.y+r.h)*s,'bed',b.id):''}
     </g>`;
   }
   o += '</svg>';
@@ -467,11 +475,14 @@ function vPlan(){
     <div><b style="color:${probs?'var(--warn)':'var(--ok)'}">${probs}</b><span>ostrzeżeń</span></div>
   </div>
   <div class="zoom">
+    ${editMode ? `<button class="btn sm" style="margin-right:auto" data-act="layoutDone">✓ Gotowe</button>` : `<button class="btn sec sm" style="margin-right:auto" data-act="layoutEdit">✋ Układaj</button>`}
     <button class="btn sec sm" data-act="zoomOut">−</button>
     <button class="btn sec sm" data-act="zoomFit">Dopasuj</button>
     <button class="btn sec sm" data-act="zoomIn">+</button>
   </div>
-  <div class="mapwrap">${renderMap({zoom})}</div>
+  ${editMode ? `<div class="warn info small">Przeciągnij grządkę lub tunel palcem w nowe miejsce. Zaznaczony element ma czerwony uchwyt w rogu – ciągnij go, żeby zmienić rozmiar. Grządkę upuszczoną w tunelu aplikacja sama do niego przypisze.</div>` : ''}
+  <div class="mapwrap" id="mapBox">${renderMap({zoom, edit:editMode})}</div>
+  <div id="editPanel">${editPanel()}</div>
   <div class="legend">
     <span><i style="background:#C9A27A"></i>pusta w ${Y}</span>
     ${fams.map(f=>`<span><i style="background:${FAM[f].color}"></i>${FAM[f].name}</span>`).join('')}
@@ -800,6 +811,15 @@ const ACT = {
   zoomIn: () => { zoom = Math.min(6, zoom*1.5); render(); },
   zoomOut: () => { zoom = Math.max(0.5, zoom/1.5); render(); },
   zoomFit: () => { zoom = 1; render(); },
+  layoutEdit: () => { editMode = true; sel = null; render(); },
+  layoutDone: () => { editMode = false; sel = null; render(); toast('Zapisano układ'); },
+  selRotate: () => {
+    const o = selObj(); if(!o) return;
+    const cx = o.x + o.w/2, cy = o.y + o.h/2;   // obrót wokół środka
+    [o.w, o.h] = [o.h, o.w]; o.x = Math.max(0, snap(cx - o.w/2)); o.y = Math.max(0, snap(cy - o.h/2));
+    save(); render();
+  },
+  selDetails: () => { const o = selObj(); if(!o) return; if(sel.kind==='bed') push({type:'bed', id:o.id}); else push({type:'tunnelForm', id:o.id, data:{...o}}); },
   openBed: d => push({type:'bed', id:d.id}),
   openTunnel: d => { const t = tunnelById(d.id); if(t) push({type:'tunnelForm', id:t.id, data:{...t}}); },
   openPlant: d => push({type:'plant', id:d.id}),
@@ -903,7 +923,7 @@ load.fix = () => { const e = emptyData(); for(const k in e) if(D[k]===undefined)
 
 document.addEventListener('click', e => {
   const nb = e.target.closest('#nav button');
-  if(nb){ view = nb.dataset.view; stack=[]; render(); window.scrollTo(0,0); return; }
+  if(nb){ view = nb.dataset.view; stack=[]; editMode=false; sel=null; render(); window.scrollTo(0,0); return; }
   const el = e.target.closest('[data-act]');
   if(el && ACT[el.dataset.act]){ e.preventDefault(); ACT[el.dataset.act](el.dataset); }
 });
@@ -915,6 +935,72 @@ document.addEventListener('input', e => {
     const inp = document.querySelector('[data-input="plantSearch"]'); inp.focus(); inp.setSelectionRange(pos,pos);
   }
 });
+/* ===== przeciąganie i zmiana rozmiaru na planie ===== */
+const snap = v => Math.round(v*10)/10;   // co 10 cm
+function selObj(){ return !sel ? null : sel.kind==='bed' ? bedById(sel.id) : tunnelById(sel.id); }
+function editPanel(){
+  if(!editMode) return '';
+  const o = selObj();
+  if(!o) return `<p class="muted small">Dotknij grządki albo tunelu, żeby go zaznaczyć.</p>`;
+  const t = sel.kind==='bed' && o.tunnel ? tunnelById(o.tunnel) : null;
+  return `<div class="card" style="margin-top:10px"><div class="row"><div class="grow">
+    <b>${sel.kind==='tunnel'?'⛺ ':'🟫 '}${esc(o.name)}</b>
+    <div class="muted small">${fmt(o.w)} × ${fmt(o.h)} m · ${fmt(o.x)} m od lewej, ${fmt(o.y)} m od góry ${t?'tunelu „'+esc(t.name)+'”':'ogrodu'}</div></div></div>
+    <div class="btns" style="margin-top:10px"><button class="btn sec sm" data-act="selRotate">↻ Obróć</button><button class="btn sec sm" data-act="selDetails">✎ Szczegóły</button></div></div>`;
+}
+function redrawMap(){
+  const box = $('#mapBox'); if(box) box.innerHTML = renderMap({zoom, edit:true});
+  const p = $('#editPanel'); if(p) p.innerHTML = editPanel();
+}
+document.addEventListener('touchstart', e => {
+  if(editMode && e.target.closest && e.target.closest('#mapBox [data-drag], #mapBox [data-resize]')) e.preventDefault();
+}, {passive:false});
+document.addEventListener('pointerdown', e => {
+  if(!editMode || !e.target.closest || !e.target.closest('#mapBox')) return;
+  const h = e.target.closest('[data-resize], [data-drag]');
+  if(!h){ if(sel){ sel = null; redrawMap(); } return; }
+  const svg = h.closest('svg');
+  const kind = h.dataset.resize || h.dataset.drag;
+  const obj = kind==='bed' ? bedById(h.dataset.id) : tunnelById(h.dataset.id);
+  if(!obj) return;
+  sel = {kind, id:obj.id};
+  const a = kind==='bed' ? absRect(obj) : {x:obj.x, y:obj.y, w:obj.w, h:obj.h};
+  drag = {mode: h.dataset.resize ? 'resize' : 'move', kind, obj, s:+svg.dataset.s, sx:e.clientX, sy:e.clientY, a, moved:false};
+  e.preventDefault();
+  redrawMap();
+});
+document.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const dx = (e.clientX - drag.sx) / drag.s, dy = (e.clientY - drag.sy) / drag.s;
+  if(!drag.moved && Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy) < 4) return;
+  drag.moved = true;
+  const g = D.garden, o = drag.obj, a = drag.a;
+  if(drag.mode === 'move'){
+    const nx = Math.min(Math.max(0, snap(a.x+dx)), Math.max(0, snap(g.w-a.w)));
+    const ny = Math.min(Math.max(0, snap(a.y+dy)), Math.max(0, snap(g.h-a.h)));
+    if(drag.kind==='bed'){ o.tunnel = null; }   // na czas przeciągania liczone od rogu ogrodu
+    o.x = nx; o.y = ny;
+  } else {
+    o.w = Math.max(0.3, snap(a.w+dx));
+    o.h = Math.max(0.3, snap(a.h+dy));
+  }
+  redrawMap();
+});
+function endDrag(){
+  if(!drag) return;
+  const d = drag; drag = null;
+  if(d.moved && d.kind==='bed' && d.mode==='move'){
+    // upuszczona w tunelu? -> przypisz do tunelu (położenie względem tunelu)
+    const o = d.obj, cx = o.x + o.w/2, cy = o.y + o.h/2;
+    const t = D.tunnels.find(t => cx>=t.x && cx<=t.x+t.w && cy>=t.y && cy<=t.y+t.h);
+    if(t){ o.tunnel = t.id; o.x = snap(o.x - t.x); o.y = snap(o.y - t.y); }
+  }
+  if(d.moved) save();
+  redrawMap();
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
 window.addEventListener('resize', () => { if(view==='plan') render(); });
 
 load();
