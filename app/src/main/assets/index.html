@@ -819,6 +819,20 @@ const ACT = {
     [o.w, o.h] = [o.h, o.w]; o.x = Math.max(0, snap(cx - o.w/2)); o.y = Math.max(0, snap(cy - o.h/2));
     save(); render();
   },
+  selDelete: () => {
+    const o = selObj(); if(!o) return;
+    if(sel.kind==='bed'){
+      const n = plantingsOf(o.id).length;
+      if(!confirm(`Usunąć grządkę „${o.name}”${n?` razem z ${n} wpisami historii`:''}?`)) return;
+      D.beds = D.beds.filter(x=>x.id!==o.id); D.plantings = D.plantings.filter(p=>p.bed!==o.id);
+    } else {
+      const inside = D.beds.filter(b=>b.tunnel===o.id);
+      if(!confirm(`Usunąć tunel „${o.name}”?${inside.length?` Grządki z tunelu (${inside.length}) zostaną w tym samym miejscu, w gruncie.`:''}`)) return;
+      for(const b of inside){ b.x += o.x; b.y += o.y; b.tunnel = null; }
+      D.tunnels = D.tunnels.filter(x=>x.id!==o.id);
+    }
+    sel = null; save(); render(); toast('Usunięto');
+  },
   selDetails: () => { const o = selObj(); if(!o) return; if(sel.kind==='bed') push({type:'bed', id:o.id}); else push({type:'tunnelForm', id:o.id, data:{...o}}); },
   openBed: d => push({type:'bed', id:d.id}),
   openTunnel: d => { const t = tunnelById(d.id); if(t) push({type:'tunnelForm', id:t.id, data:{...t}}); },
@@ -946,7 +960,7 @@ function editPanel(){
   return `<div class="card" style="margin-top:10px"><div class="row"><div class="grow">
     <b>${sel.kind==='tunnel'?'⛺ ':'🟫 '}${esc(o.name)}</b>
     <div class="muted small">${fmt(o.w)} × ${fmt(o.h)} m · ${fmt(o.x)} m od lewej, ${fmt(o.y)} m od góry ${t?'tunelu „'+esc(t.name)+'”':'ogrodu'}</div></div></div>
-    <div class="btns" style="margin-top:10px"><button class="btn sec sm" data-act="selRotate">↻ Obróć</button><button class="btn sec sm" data-act="selDetails">✎ Szczegóły</button></div></div>`;
+    <div class="btns" style="margin-top:10px"><button class="btn sec sm" data-act="selRotate">↻ Obróć</button><button class="btn sec sm" data-act="selDetails">✎ Szczegóły</button><button class="btn danger sm" data-act="selDelete">🗑️ Usuń</button></div></div>`;
 }
 function redrawMap(){
   const box = $('#mapBox'); if(box) box.innerHTML = renderMap({zoom, edit:true});
